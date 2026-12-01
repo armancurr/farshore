@@ -3596,4 +3596,31 @@ export class Room {
   status() {
     return { humans: this.humans() };
   }
+
+  /*
+   * An admin's gift: add coins to everyone going by these names, whether
+   * they're on the map now or saved from an earlier visit. A profile that has
+   * never been placed has no purse to add to, so it's reported as missed.
+   */
+  grantCoins(names: string[], coins: number) {
+    const wanted = new Set(names.map((n) => n.toLowerCase()));
+    const live = new Map<Profile, Member>();
+    for (const m of this.members.values()) if (m.profile) live.set(m.profile, m);
+    const given: { name: string; coins: number; online: boolean }[] = [];
+    const missed: string[] = [];
+    for (const p of this.profiles.values()) {
+      if (!wanted.has(p.name.toLowerCase())) continue;
+      const m = live.get(p);
+      const inv = m?.placed ? m.inv : p.saved?.inv;
+      if (!inv) {
+        missed.push(p.name);
+        continue;
+      }
+      inv.coins = Math.min(1e9, inv.coins + coins);
+      if (m) m.invDirty = true;
+      given.push({ name: p.name, coins: inv.coins, online: !!m });
+    }
+    if (given.length) this.opts.onChange?.();
+    return { given, missed };
+  }
 }

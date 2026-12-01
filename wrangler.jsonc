@@ -13,7 +13,7 @@
     /* A client-side app: unknown paths get index.html. */
     "not_found_handling": "single-page-application",
     /* The room's paths go to the Worker; everything else is a static file. */
-    "run_worker_first": ["/party/*", "/party-status"]
+    "run_worker_first": ["/party/*", "/party-status", "/party-admin/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "TideRoom" }]

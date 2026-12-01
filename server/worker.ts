@@ -10,6 +10,8 @@ type Env = {
   ASSETS: Fetcher;
   /* Comma-separated origins allowed to connect, e.g. "https://armancurr.com". Empty allows all. */
   ALLOWED_ORIGINS?: string;
+  /* A secret (`wrangler secret put ADMIN_TOKEN`) for /party-admin/*. Unset, the admin routes don't exist. */
+  ADMIN_TOKEN?: string;
 };
 
 const cors = { "access-control-allow-origin": "*" };
@@ -47,6 +49,24 @@ export class TideRoom extends DurableObject<Env> {
     const url = new URL(request.url);
     if (url.pathname === "/status") {
       return Response.json(this.room.status(), { headers: cors });
+    }
+    if (url.pathname === "/admin/coins" && request.method === "POST") {
+      const body = (await request.json().catch(() => null)) as {
+        names?: unknown;
+        coins?: unknown;
+      } | null;
+      const names = Array.isArray(body?.names)
+        ? body.names.filter((n): n is string => typeof n === "string")
+        : [];
+      const coins = body?.coins;
+      if (!names.length || typeof coins !== "number" || !Number.isInteger(coins) || coins <= 0)
+        return new Response("Expected { names: string[], coins: positive integer }", {
+          status: 400,
+        });
+      const result = this.room.grantCoins(names, coins);
+      /* Store it now rather than on the next change. */
+      await this.ctx.storage.put("world", this.room.exportWorld());
+      return Response.json(result);
     }
     if (request.headers.get("upgrade") !== "websocket") {
       return new Response("Expected a websocket", { status: 426 });
@@ -116,6 +136,13 @@ export default {
 
     if (url.pathname === "/party-status") {
       return stub.fetch(new Request(new URL("/status", url), request));
+    }
+    if (url.pathname.startsWith("/party-admin/")) {
+      const token = env.ADMIN_TOKEN;
+      if (!token || request.headers.get("authorization") !== `Bearer ${token}`)
+        return new Response("Not found", { status: 404 });
+      const path = url.pathname.slice("/party-admin".length);
+      return stub.fetch(new Request(new URL(`/admin${path}`, url), request));
     }
     if (url.pathname.startsWith("/party/")) {
       const allowed = (env.ALLOWED_ORIGINS ?? "")
