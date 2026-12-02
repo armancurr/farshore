@@ -313,6 +313,12 @@ export type RoomOptions = {
 };
 
 /* How far from you a vehicle from the marketplace may be put down, in metres (more for big ships). */
+/*
+ * What a brand-new player lands with on the grand map: enough to buy land,
+ * a few vehicles and weapons, and try things out before earning any.
+ */
+export const STARTING_COINS = 10_000;
+
 const LAUNCH_RANGE = 32;
 /* Within this far of a pier, a boat from the marketplace is put in a free berth alongside it. */
 const BERTH_RANGE = 70;
@@ -1424,19 +1430,23 @@ export class Room {
    * another tab that's still connected gets a new identity instead, so two
    * tabs in one browser are two players.
    */
-  private claim(token: string | undefined, own: boolean, name: string): Profile {
+  private claim(
+    token: string | undefined,
+    own: boolean,
+    name: string,
+  ): { profile: Profile; fresh: boolean } {
     const known = token ? this.profiles.get(token) : undefined;
     if (known) {
       const using = [...this.members.values()].find((o) => o.profile === known);
       if (!using) {
         known.name = name;
-        return known;
+        return { profile: known, fresh: false };
       }
       if (own) {
         this.leave(using.id);
         using.peer.close?.();
         known.name = name;
-        return known;
+        return { profile: known, fresh: false };
       }
     }
     const fresh: Profile = {
@@ -1445,7 +1455,7 @@ export class Room {
       saved: null,
     };
     this.profiles.set(fresh.token, fresh);
-    return fresh;
+    return { profile: fresh, fresh: true };
   }
 
   join(
@@ -1462,8 +1472,9 @@ export class Room {
     const spectator = !!hello.spectate;
     /* You're called what you picked on the title screen. */
     const name = hello.name ?? "Guest";
-    const profile =
+    const claimed =
       this.opts.grand && !spectator ? this.claim(hello.token, !!hello.own, name) : null;
+    const profile = claimed?.profile ?? null;
     if (!spectator && this.humans() >= (this.opts.maxHumans ?? MAX_PLAYERS)) {
       peer.send({ t: "full" });
       return -1;
@@ -1513,6 +1524,8 @@ export class Room {
       this.welcomeBack(member, profile.saved);
       profile.saved = null;
     }
+    /* First time on the grand map: a starting purse to try things out with. */
+    if (claimed?.fresh) member.inv.coins = STARTING_COINS;
     const purse = this.opts.devCoins ?? 0;
     if (member.inv.coins < purse) member.inv.coins = purse;
     /* The browser's choice of weapon wins, as with skins. */

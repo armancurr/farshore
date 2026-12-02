@@ -1,7 +1,7 @@
 {
   "name": "farshore",
   "version": "0.0.0",
-  "description": "",
+  "description": "A multiplayer island game in your browser.",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -24,7 +24,6 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@phosphor-icons/react": "^2.1.10",
-    "@supabase/supabase-js": "^2.119.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
     "class-variance-authority": "^0.7.1",

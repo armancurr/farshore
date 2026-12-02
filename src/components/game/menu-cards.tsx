@@ -1,16 +1,9 @@
-import { CheckIcon, CircleNotchIcon, EnvelopeSimpleIcon, SignOutIcon } from "@phosphor-icons/react";
-import { Fragment, useRef, useState } from "react";
+import { PencilSimpleIcon } from "@phosphor-icons/react";
+import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { PopoverTitle } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
-import { isEmail, joinWaitlist, signOut } from "@/lib/auth";
 import { CREATIVE } from "../../game/client/modes";
 
 /*
@@ -113,177 +106,20 @@ export function ControlsCard() {
   );
 }
 
-/*
- * What goes inside the waitlist popover, for guests. Nothing is emailed from
- * here: the address is kept, and invites go out by hand. The form and the note
- * after it share one grid cell, so the card keeps its size when it flips.
- * Joining shows the note right away; if the request fails, the form comes back
- * with the email still in it.
- */
-export function AccessCard() {
-  const input = useRef<HTMLInputElement>(null);
-  const note = useRef<HTMLDivElement>(null);
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "done">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const done = status === "done";
-
-  const submit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (done || !isEmail(email)) return;
-    setStatus("done");
-    setError(null);
-    /* Keep focus inside the card so it stays open on the note. */
-    note.current?.focus();
-    joinWaitlist(email).catch((err: unknown) => {
-      setStatus("idle");
-      setError(err instanceof Error ? err.message : "Couldn't sign you up. Try again.");
-      input.current?.focus();
-    });
-  };
-
-  return (
-    <div className="grid">
-      <form
-        className={`[grid-area:1/1] px-[18px] pt-[18px] pb-[18px] ${done ? "invisible" : ""}`}
-        onSubmit={submit}
-      >
-        <PopoverTitle>Join the waitlist</PopoverTitle>
-        <label htmlFor="waitlist-email" className={`block ${sub}`}>
-          It's invite only for now. Leave your email and you'll get an invite link when there's
-          room.
-        </label>
-        <InputGroup className="mt-4">
-          <InputGroupAddon>
-            <EnvelopeSimpleIcon size={15} weight="fill" />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={input}
-            id="waitlist-email"
-            type="email"
-            name="email"
-            required
-            autoComplete="email"
-            enterKeyHint="send"
-            placeholder="you@example.com"
-            value={email}
-            aria-invalid={!!error}
-            onChange={(e) => {
-              setEmail(e.currentTarget.value);
-              setError(null);
-            }}
-          />
-          <InputGroupAddon align="inline-end">
-            <InputGroupButton type="submit" variant="default" size="sm" disabled={!isEmail(email)}>
-              Get invite
-            </InputGroupButton>
-          </InputGroupAddon>
-        </InputGroup>
-        {error ? (
-          <p role="alert" className="mt-2.5 mb-0 text-xs text-white/80">
-            {error}
-          </p>
-        ) : (
-          <p className="mt-2.5 mb-0 text-xs text-white/80">
-            Already invited? Open the link in your invite email.
-          </p>
-        )}
-      </form>
-
-      <div
-        ref={note}
-        tabIndex={-1}
-        aria-live="polite"
-        className={`flex flex-col items-center justify-center px-[18px] text-center [grid-area:1/1] focus:outline-none ${done ? "" : "invisible"}`}
-      >
-        {done && (
-          <>
-            <NoteIcon>
-              <CheckIcon size={20} weight="bold" />
-            </NoteIcon>
-            <h2 className={title}>You're on the list</h2>
-            <p className={`${sub} break-all`}>
-              We'll send your invite link to{" "}
-              <b className="font-bold text-white/90">{email.trim()}</b>
-            </p>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* Signed in, but not let in. Approval can come any time; the tab checks back. */
-export function PendingCard(props: { email: string | null }) {
-  return (
-    <div className="px-[18px] pt-[18px] pb-4">
-      <PopoverTitle>Not in yet</PopoverTitle>
-      <p className={`${sub} break-all`}>
-        You're signed in as <b className="font-bold text-white/90">{props.email}</b>, but this email
-        hasn't been let onto the island yet. You'll hear from us when it is.
-      </p>
-      <SignOutRow note="Wrong account?" />
-    </div>
-  );
-}
-
 /* The player's own card, under their name in the title bar. */
-export function PlayerCard(props: { username: string; email: string | null }) {
+export function PlayerCard(props: { username: string; onRename: () => void }) {
   return (
     <div className="px-[18px] pt-[18px] pb-4">
       <PopoverTitle className="break-all">{props.username}</PopoverTitle>
-      <p className={`${sub} break-all`}>{props.email}</p>
-      <SignOutRow note="Your island waits on the grand map" />
-    </div>
-  );
-}
-
-/*
- * Signing out means needing the invite link again to get back in, so it asks
- * once.
- */
-function SignOutRow(props: { note: string }) {
-  const [sure, setSure] = useState(false);
-  const [busy, setBusy] = useState(false);
-  return (
-    <>
+      <p className={sub}>Your island waits on the grand map</p>
       <Separator className="mt-3.5" />
       <div className="flex items-center justify-between gap-3 pt-3 text-xs text-white/80">
-        {sure ? "You'll need your invite link to get back in" : props.note}
-        <Button
-          variant="link"
-          size="bare"
-          className="gap-1"
-          disabled={busy}
-          onBlur={() => setSure(false)}
-          onClick={() => {
-            if (!sure) {
-              setSure(true);
-              return;
-            }
-            setBusy(true);
-            void signOut().finally(() => {
-              setBusy(false);
-              setSure(false);
-            });
-          }}
-        >
-          {busy ? <Spinner /> : <SignOutIcon size={13} weight="bold" />}
-          {sure ? "Yes, sign out" : "Sign out"}
+        Kept in this browser
+        <Button variant="link" size="bare" className="gap-1" onClick={props.onRename}>
+          <PencilSimpleIcon size={13} weight="bold" />
+          Change name
         </Button>
       </div>
-    </>
-  );
-}
-
-export function NoteIcon(props: { children: React.ReactNode }) {
-  return (
-    <div className="mb-3 grid size-[46px] place-items-center rounded-lg border border-[#333] bg-[#222] shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
-      {props.children}
     </div>
   );
-}
-
-export function Spinner() {
-  return <CircleNotchIcon size={14} weight="bold" className="animate-spin" aria-label="Working" />;
 }

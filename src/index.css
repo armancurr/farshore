@@ -70,37 +70,6 @@
   --selected-surface: #000;
   --grid-surface: #fff;
   --meter-fill: #fff;
-  --corner: #262626;
-  --rail-pattern-1: #000;
-  --rail-pattern-2: #000;
-  --frame-max: 64rem; /* keep in sync with the frame's max-w-5xl */
-
-  /*
-   * Frame bands. A centre section is --section-h tall, so the top/bottom bands
-   * take the leftover half-viewport each: that is --band-size. The side panels
-   * are then pinned to the SAME measure (--band) and the frame widens to fill
-   * whatever is left (--frame-w), so every band around the frame is identical.
-   * Below 64rem there is no room for panels, so --band stays 0 and the frame
-   * runs edge to edge; above it the panel is capped so the frame keeps 48rem.
-   */
-  --band-floor: 6rem;
-  --section-h: min(66vw, 660px);
-  --band-size: max(var(--band-floor), (100vh - var(--section-h)) / 2);
-  --band: 0px;
-  --frame-w: calc(100vw - 2 * var(--band));
-  --gutter: max(0px, (100vw - var(--frame-max)) / 2);
-}
-
-@media (width >= 40rem) {
-  :root {
-    --band-floor: 8rem;
-  }
-}
-
-@media (width >= 64rem) {
-  :root {
-    --band: min(var(--band-size), (100vw - 48rem) / 2);
-  }
 }
 
 @theme inline {
@@ -182,35 +151,6 @@ body {
 html::-webkit-scrollbar,
 body::-webkit-scrollbar {
   display: none;
-}
-
-.rail-pattern {
-  --cols: 3; /* L-shape tiles across the rail */
-  --rows: 6; /* L-shape tiles down the rail */
-  --c1: var(--rail-pattern-1);
-  --c2: var(--rail-pattern-2);
-
-  /* space between the frame edge and the viewport edge */
-  --rail-space: var(--gutter);
-  /* tile width divides the rail exactly, so no partial column is left over */
-  --s: calc(var(--rail-space) / var(--cols));
-
-  width: var(--rail-space);
-  height: 100%;
-
-  /*
-   * Rows divide the rail height exactly via a percentage background-size, so no
-   * partial row is left over either. The second layer has to sit 3/4 of a tile
-   * lower; as a background-position percentage p that offset is p*(H - H/rows),
-   * which solves to 75% / (rows - 1) regardless of the actual height.
-   */
-  --_g: at calc(100% / 3) 25%, #0000 75%,;
-  --_y: calc(75% / (var(--rows) - 1));
-  background:
-    conic-gradient(var(--_g) var(--c1) 0),
-    conic-gradient(var(--_g) var(--c2) 0) 0 var(--_y),
-    repeating-conic-gradient(at calc(200% / 3), var(--c1) 0 25%, var(--c2) 0 50%);
-  background-size: var(--s) calc(100% / var(--rows));
 }
 
 ::selection {

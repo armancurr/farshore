@@ -1,18 +1,16 @@
-import { PageFrame } from "../components/page-frame";
-
+/* Any path but the island itself. */
 export function NotFoundPage() {
   return (
-    <PageFrame>
-      <div className="flex min-h-[520px] flex-1 items-center justify-center p-8 text-center md:min-h-[660px]">
-        <div>
-          <h1 className="text-foreground mt-4 text-xl font-normal tracking-wide sm:text-2xl">
-            Nothing here.{" "}
-            <a href="/" className="underline underline-offset-4 hover:opacity-70">
-              Go home
-            </a>
-          </h1>
-        </div>
+    <main className="curtain-sky flex h-svh items-center justify-center p-8 text-center">
+      <div>
+        <div className="font-display text-4xl leading-none text-white">farshore</div>
+        <p className="mt-4 font-sans text-[15px] font-bold text-white">
+          Nothing out here.{" "}
+          <a href="/" className="underline underline-offset-4 hover:opacity-70">
+            Back to the island
+          </a>
+        </p>
       </div>
-    </PageFrame>
+    </main>
   );
 }
