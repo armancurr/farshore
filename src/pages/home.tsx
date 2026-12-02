@@ -8,7 +8,7 @@ interface HomePageProps {
 export function HomePage(props: HomePageProps) {
   return (
     <div className="bg-background text-foreground h-svh overflow-hidden">
-      <h1 className="sr-only">Rising Tide</h1>
+      <h1 className="sr-only">farshore</h1>
       <main className="relative h-full w-full">
         <GamePanel onPress={props.onPress} />
       </main>

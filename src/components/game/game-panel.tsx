@@ -2,9 +2,7 @@ import {
   ArrowBendDownLeftIcon,
   ArrowClockwiseIcon,
   ArrowUpIcon,
-  EnvelopeSimpleIcon,
   DeviceRotateIcon,
-  HourglassMediumIcon,
   MapTrifoldIcon,
   PlayIcon,
   SignOutIcon,
@@ -32,7 +30,7 @@ import { type ArsenalPick, ArsenalWheel } from "./arsenal-wheel";
 import { GrandMap } from "./grand-map";
 import { Hud } from "./hud";
 import { Marketplace, type Shelf } from "./marketplace";
-import { AccessCard, ControlsCard, MenuPointer, PendingCard, PlayerCard } from "./menu-cards";
+import { ControlsCard, MenuPointer, PlayerCard } from "./menu-cards";
 import { NameDialog } from "./name-dialog";
 import { GuildBoardPanel, InventoryPanel } from "./panels";
 import { PlotPlacer } from "./plot-placer";
@@ -62,10 +60,7 @@ const menuText =
 
 /* Why Go ashore is greyed out, by who's looking at it. */
 const LOCKED_REASON: Record<AuthStatus, string | null> = {
-  loading: null,
-  guest: "Invite only for now. Join the waitlist, or sign in if you've been invited.",
-  unapproved: "You haven't been let in yet. You'll get an email when you are.",
-  naming: "Pick your name first.",
+  naming: "Pick a name first.",
   ready: null,
 };
 
@@ -109,15 +104,13 @@ export function GamePanel(props: { onPress?: () => void }) {
   const [wheelOpen, setWheelOpen] = useState(false);
   /*
    * Both menu cards open on hover. Keyboard focus opens Controls; the account
-   * card (the waitlist, for guests) opens on Enter or a tap, and stays up while
-   * focus is inside it (typing, or the note after joining). The Controls card
-   * steps aside while it's up.
+   * card opens on Enter or a tap. The Controls card steps aside while it's up.
    */
   const [controlsOpen, setControlsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
 
-  /* Only approved, named players get past the title screen. */
+  /* Anyone with a name can go ashore. */
   const auth = useAuth();
   const canPlay = auth.status === "ready";
   /*
@@ -224,8 +217,7 @@ export function GamePanel(props: { onPress?: () => void }) {
       }
       /*
        * On the title screen: Enter goes ashore, or else takes you to whatever
-       * stands in the way (the waitlist, or the name picker). J opens the
-       * account card, and its email field for guests.
+       * stands in the way (the name picker). J opens the account card.
        */
       const onTitle =
         latest.current.ready &&
@@ -237,8 +229,7 @@ export function GamePanel(props: { onPress?: () => void }) {
       if (onTitle && e.code === "Enter" && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         if (status === "ready") latest.current.play("online");
-        else if (status === "naming") setNameOpen(true);
-        else if (status === "guest" || status === "unapproved") latest.current.openAccount();
+        else setNameOpen(true);
       }
       if (onTitle && e.code === "KeyJ") {
         e.preventDefault();
@@ -296,8 +287,8 @@ export function GamePanel(props: { onPress?: () => void }) {
 
   const openAccount = () => {
     setControlsOpen(false);
-    setAccountOpen(true);
-    setTimeout(() => document.getElementById("waitlist-email")?.focus(), 30);
+    if (latest.current.authStatus === "naming") setNameOpen(true);
+    else setAccountOpen(true);
   };
 
   const openMarket = (shelf: Shelf = "weapons") => {
@@ -379,7 +370,7 @@ export function GamePanel(props: { onPress?: () => void }) {
     wheelOpen,
   };
 
-  /* Approved without a name: ask for one as soon as the island is up. */
+  /* No name yet: ask for one as soon as the island is up. */
   const askedForName = useRef(false);
   useEffect(() => {
     if (status !== "ready" || auth.status !== "naming" || askedForName.current) return;
@@ -387,21 +378,8 @@ export function GamePanel(props: { onPress?: () => void }) {
     setAccountOpen(false);
     setNameOpen(true);
   }, [status, auth.status]);
-  useEffect(() => {
-    if (auth.status !== "naming") setNameOpen(false);
-  }, [auth.status]);
 
-  /* A dead invite link (or a shut-out account): put the right card in front of them. */
-  const shownFor = useRef<number | null>(null);
-  useEffect(() => {
-    const notice = auth.notice;
-    if (status !== "ready" || !notice?.openAccess || auth.status === "loading") return;
-    if (shownFor.current === notice.id) return;
-    shownFor.current = notice.id;
-    latest.current.openAccount();
-  }, [status, auth.status, auth.notice]);
-
-  /* Title-screen notices (welcomes, dead links) clear themselves. */
+  /* Title-screen notices (welcomes) clear themselves. */
   useEffect(() => {
     if (!auth.notice || auth.notice.sticky) return;
     const timer = setTimeout(dismissNotice, auth.notice.tone === "error" ? 7000 : 4000);
@@ -519,7 +497,7 @@ export function GamePanel(props: { onPress?: () => void }) {
                   <UserPlusIcon size={14} weight="fill" />
                 </Button>
               ) : (
-                auth.status !== "loading" && (
+                auth.username && (
                   <Popover
                     open={accountOpen}
                     onOpenChange={(open, details) => {
@@ -534,7 +512,7 @@ export function GamePanel(props: { onPress?: () => void }) {
                       delay={0}
                       render={<Button variant="menu" size="inline" />}
                     >
-                      <AccountLabel status={auth.status} username={auth.username} touch={touch} />
+                      <AccountLabel username={auth.username} />
                     </PopoverTrigger>
                     <PopoverContent
                       ref={accountCard}
@@ -543,11 +521,13 @@ export function GamePanel(props: { onPress?: () => void }) {
                       className="w-[min(20rem,calc(100vw-1.5rem))]"
                     >
                       <MenuPointer />
-                      {auth.status === "guest" && <AccessCard />}
-                      {auth.status === "unapproved" && <PendingCard email={auth.email} />}
-                      {auth.status === "ready" && auth.username && (
-                        <PlayerCard username={auth.username} email={auth.email} />
-                      )}
+                      <PlayerCard
+                        username={auth.username}
+                        onRename={() => {
+                          setAccountOpen(false);
+                          setNameOpen(true);
+                        }}
+                      />
                     </PopoverContent>
                   </Popover>
                 )
@@ -571,9 +551,7 @@ export function GamePanel(props: { onPress?: () => void }) {
         </>
       )}
 
-      {auth.status === "naming" && (
-        <NameDialog open={nameOpen && !playing} onOpenChange={setNameOpen} email={auth.email} />
-      )}
+      <NameDialog open={nameOpen && !playing} onOpenChange={setNameOpen} current={auth.username} />
 
       {playing && touch && portrait && <TurnPhone />}
 
@@ -832,8 +810,7 @@ function ControlsMenu(props: { open: boolean; onOpenChange: (open: boolean) => v
 }
 
 /*
- * Go ashore. Locked (with a card saying why) until the player is approved and
- * named; focusable while locked, so the reason can be read from the keyboard.
+ * Go ashore. Locked (with a card saying why) until the player has a name; focusable while locked, so the reason can be read from the keyboard.
  */
 function PlayButton(props: { touch: boolean; lockedReason: string | null; onClick: () => void }) {
   const locked = props.lockedReason !== null;
@@ -870,32 +847,12 @@ function PlayButton(props: { touch: boolean; lockedReason: string | null; onClic
   );
 }
 
-/* What the right-most title-bar link says: the waitlist, or who you are. */
-function AccountLabel(props: { status: AuthStatus; username: string | null; touch: boolean }) {
-  if (props.status === "ready" && props.username) {
-    return (
-      <span className="flex items-center gap-1.5 duration-300 animate-in fade-in-0 slide-in-from-right-1">
-        <UserCircleIcon size={17} weight="fill" />
-        {props.username}
-      </span>
-    );
-  }
-  if (props.status === "unapproved") {
-    return (
-      <>
-        Not in yet
-        <HourglassMediumIcon size={14} weight="fill" />
-      </>
-    );
-  }
+/* The right-most title-bar link: who you are. */
+function AccountLabel(props: { username: string }) {
   return (
-    <>
-      Join waitlist
-      {props.touch ? (
-        <EnvelopeSimpleIcon size={14} weight="fill" />
-      ) : (
-        <Kbd className={menuKbd}>J</Kbd>
-      )}
-    </>
+    <span className="flex items-center gap-1.5 duration-300 animate-in fade-in-0 slide-in-from-right-1">
+      <UserCircleIcon size={17} weight="fill" />
+      {props.username}
+    </span>
   );
 }

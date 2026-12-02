@@ -8,7 +8,7 @@ type Env = {
   ROOMS: DurableObjectNamespace<TideRoom>;
   /* The built site (dist/). Requests that aren't for the room fall through to it. */
   ASSETS: Fetcher;
-  /* Comma-separated origins allowed to connect, e.g. "https://armancurr.com". Empty allows all. */
+  /* Comma-separated origins allowed to connect, e.g. "https://farshore.armanenv.workers.dev". Empty allows all. */
   ALLOWED_ORIGINS?: string;
   /* A secret (`wrangler secret put ADMIN_TOKEN`) for /party-admin/*. Unset, the admin routes don't exist. */
   ADMIN_TOKEN?: string;

@@ -23,7 +23,7 @@ import { PLOT_SIZES, plotTeam } from "../src/game/shared/plots.ts";
 import { parseClientMsg } from "../src/game/shared/protocol.ts";
 import { parseWorldSave, WORLD_SAVE_VERSION } from "../src/game/shared/save.ts";
 import { overSolid } from "../src/game/shared/terrain.ts";
-import { Room } from "../src/game/server/room.ts";
+import { Room, STARTING_COINS } from "../src/game/server/room.ts";
 
 const root = new URL("../public", import.meta.url);
 
@@ -311,11 +311,29 @@ test("the dev cheat only works where creative is allowed", () => {
   const room = new Room({ online: true, grand: true, now: () => 100 });
   const a = joiner(room, "alice", "alicetoken1");
   room.handle(a.id, { t: "devcoins" });
-  assert.equal(a.coins(), 0);
+  assert.equal(a.coins(), STARTING_COINS);
   const dev = new Room({ online: true, grand: true, now: () => 100, creative: true });
   const d = joiner(dev, "dev", "devtoken123");
   dev.handle(d.id, { t: "devcoins" });
-  assert.equal(d.coins(), 10000);
+  assert.equal(d.coins(), STARTING_COINS + 10000);
+});
+
+test("a new player lands with a starting purse, once", () => {
+  const room = new Room({ online: true, grand: true, now: () => 100 });
+  const a = joiner(room, "alice", "alicetoken1");
+  assert.equal(a.coins(), STARTING_COINS);
+  /* Spends some, leaves, comes back: the purse isn't topped up again. */
+  a.give(1234);
+  room.leave(a.id);
+  const back = joiner(room, "alice", "alicetoken1");
+  assert.equal(back.coins(), 1234);
+  /* Nor after a restart. */
+  room.leave(back.id);
+  const world = JSON.parse(JSON.stringify(room.exportWorld()));
+  const again = new Room({ online: true, grand: true, now: () => 100, world });
+  assert.equal(joiner(again, "alice", "alicetoken1").coins(), 1234);
+  /* Someone else is new, and gets theirs. */
+  assert.equal(joiner(again, "bob", "bobtoken123").coins(), STARTING_COINS);
 });
 
 /* ---------- keeping it ---------- */

@@ -9,85 +9,50 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import {
-  USERNAME,
-  claimUsername,
-  cleanUsername,
-  suggestUsername,
-  usernameAvailable,
-} from "@/lib/auth";
-import { Spinner } from "./menu-cards";
-
-type Check = "short" | "checking" | "free" | "taken" | "error";
+import { USERNAME, claimUsername, cleanUsername, isValidUsername } from "@/lib/auth";
 
 /*
- * The one-time name picker. It opens by itself the first time an approved
- * player arrives without a name, comes prefilled with a guess from their
- * email, and checks each name as it's typed, so most people only press Enter.
+ * The name picker. It opens by itself the first time someone arrives without
+ * a name, and again from the player card to change it. The name is kept in
+ * this browser, so there's nothing to wait on: Enter and you're in.
  */
 export function NameDialog(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  email: string | null;
+  current: string | null;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState(() => suggestUsername(props.email));
-  const [check, setCheck] = useState<Check>("short");
-  const [saving, setSaving] = useState(false);
+  const [name, setName] = useState(props.current ?? "");
   const [error, setError] = useState<string | null>(null);
+  const valid = isValidUsername(name);
 
-  /* The email can arrive after the first render; seed the guess once it does. */
-  const seeded = useRef(name !== "");
+  /* Start from the current name each time it opens. */
   useEffect(() => {
-    if (seeded.current || !props.email) return;
-    seeded.current = true;
-    setName((current) => current || suggestUsername(props.email));
-  }, [props.email]);
-
-  /* Ask the island whether the name is free, a beat after typing stops. */
-  useEffect(() => {
-    if (name.length < USERNAME.min) {
-      setCheck("short");
-      return;
+    if (props.open) {
+      setName(props.current ?? "");
+      setError(null);
     }
-    setCheck("checking");
-    let stale = false;
-    const timer = setTimeout(() => {
-      usernameAvailable(name).then(
-        (free) => !stale && setCheck(free ? "free" : "taken"),
-        () => !stale && setCheck("error"),
-      );
-    }, 250);
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [name]);
+  }, [props.open, props.current]);
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (saving || check !== "free") return;
-    setSaving(true);
-    setError(null);
-    claimUsername(name).then(
-      () => props.onOpenChange(false),
-      (err: unknown) => {
-        setSaving(false);
-        setError(err instanceof Error ? err.message : "Couldn't save that name. Try again.");
-        input.current?.select();
-      },
-    );
+    if (!valid) return;
+    try {
+      claimUsername(name);
+      props.onOpenChange(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save that name. Try again.");
+      input.current?.select();
+    }
   };
 
   const hint =
     error ??
-    {
-      short: `${USERNAME.min}–${USERNAME.max} letters, numbers or underscores`,
-      checking: "Checking the island…",
-      free: "It's free",
-      taken: "Taken. Try another",
-      error: "Couldn't check that one. Keep typing or try again.",
-    }[check];
+    (valid
+      ? "Looks good"
+      : name.length >= USERNAME.min
+        ? "That one's reserved. Try another"
+        : `${USERNAME.min}–${USERNAME.max} letters, numbers or underscores`);
 
   return (
     <DialogPrimitive.Root open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
@@ -110,10 +75,10 @@ export function NameDialog(props: {
             <span className="sr-only">Later</span>
           </DialogPrimitive.Close>
           <DialogPrimitive.Title className="m-0 text-lg leading-tight font-bold text-white">
-            You're in. Pick a name
+            {props.current ? "Change your name" : "Pick a name to play"}
           </DialogPrimitive.Title>
           <DialogPrimitive.Description className="mt-1.5 text-[13px] leading-normal text-white/80">
-            It's how the island will know you, and it's yours for good: names can't be changed.
+            It's how the island will know you. No sign-up: just a name and you're ashore.
           </DialogPrimitive.Description>
 
           <form onSubmit={submit} className="mt-4">
@@ -133,7 +98,7 @@ export function NameDialog(props: {
                 maxLength={USERNAME.max}
                 placeholder="your_name"
                 aria-describedby="username-hint"
-                aria-invalid={check === "taken" || !!error}
+                aria-invalid={!!error}
                 value={name}
                 onFocus={(e) => e.currentTarget.select()}
                 onChange={(e) => {
@@ -142,13 +107,8 @@ export function NameDialog(props: {
                 }}
               />
               <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  type="submit"
-                  variant="default"
-                  size="sm"
-                  disabled={check !== "free" || saving}
-                >
-                  {saving ? <Spinner /> : "Claim"}
+                <InputGroupButton type="submit" variant="default" size="sm" disabled={!valid}>
+                  {props.current ? "Save" : "Play"}
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
@@ -157,10 +117,10 @@ export function NameDialog(props: {
               aria-live="polite"
               className={cn(
                 "mt-2.5 mb-0 flex items-center gap-1.5 text-xs",
-                check === "free" && !error ? "text-white/90" : "text-white/80",
+                valid && !error ? "text-white/90" : "text-white/80",
               )}
             >
-              {check === "free" && !error && <CheckIcon size={12} weight="bold" />}
+              {valid && !error && <CheckIcon size={12} weight="bold" />}
               {hint}
             </p>
           </form>
